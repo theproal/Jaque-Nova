@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global catch-all deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAppOwner() {
+      return isVerifiedUser() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'esquivelmauricio075@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'elo',
+          'wins',
+          'draws',
+          'losses',
+          'gamesPlayed',
+          'lastDelta',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'photoURL',
+          'elo',
+          'wins',
+          'draws',
+          'losses',
+          'gamesPlayed',
+          'lastDelta',
+          'gameStyle',
+          'previousGameStyle',
+          'createdAt',
+          'updatedAt',
+          'ownerEditedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 40 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512)) &&
+        (!('gameStyle' in data) || data.gameStyle in ['classic-walnut', 'tournament-emerald', 'obsidian-slate', 'imperial-burgundy', 'nordic-marble', 'midnight-amethyst']) &&
+        (!('previousGameStyle' in data) || data.previousGameStyle in ['classic-walnut', 'tournament-emerald', 'obsidian-slate', 'imperial-burgundy', 'nordic-marble', 'midnight-amethyst']) &&
+        (!('ownerEditedAt' in data) || data.ownerEditedAt is timestamp) &&
+        data.elo is number &&
+        data.elo >= 100 &&
+        data.elo <= 9999 &&
+        data.wins is number &&
+        data.wins >= 0 &&
+        data.wins <= 1000000 &&
+        data.draws is number &&
+        data.draws >= 0 &&
+        data.draws <= 1000000 &&
+        data.losses is number &&
+        data.losses >= 0 &&
+        data.losses <= 1000000 &&
+        data.gamesPlayed is number &&
+        data.gamesPlayed >= 0 &&
+        data.gamesPlayed <= 3000000 &&
+        data.lastDelta is number &&
+        data.lastDelta >= -200 &&
+        data.lastDelta <= 200 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'elo',
+          'wins',
+          'draws',
+          'losses',
+          'gamesPlayed',
+          'lastDelta',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'elo',
+          'wins',
+          'draws',
+          'losses',
+          'gamesPlayed',
+          'lastDelta',
+          'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 40 &&
+        data.elo is number &&
+        data.elo >= 100 &&
+        data.elo <= 9999 &&
+        data.wins is number &&
+        data.wins >= 0 &&
+        data.wins <= 1000000 &&
+        data.draws is number &&
+        data.draws >= 0 &&
+        data.draws <= 1000000 &&
+        data.losses is number &&
+        data.losses >= 0 &&
+        data.losses <= 1000000 &&
+        data.gamesPlayed is number &&
+        data.gamesPlayed >= 0 &&
+        data.gamesPlayed <= 3000000 &&
+        data.lastDelta is number &&
+        data.lastDelta >= -200 &&
+        data.lastDelta <= 200 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedGame(data, userId, gameId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'playedAt',
+          'mode',
+          'playerColor',
+          'opponentName',
+          'result',
+          'reason',
+          'moves',
+          'analysis',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'userId',
+          'playedAt',
+          'mode',
+          'playerColor',
+          'opponentName',
+          'result',
+          'reason',
+          'moves',
+          'analysis',
+          'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == gameId &&
+        isValidId(data.userId) &&
+        data.userId == userId &&
+        data.userId == request.auth.uid &&
+        data.playedAt is string &&
+        data.playedAt.size() >= 1 &&
+        data.playedAt.size() <= 48 &&
+        data.mode in ['ai', 'online', 'local'] &&
+        data.playerColor in ['w', 'b'] &&
+        data.opponentName is string &&
+        data.opponentName.size() >= 1 &&
+        data.opponentName.size() <= 60 &&
+        data.result in ['w', 'b', 'draw'] &&
+        data.reason is string &&
+        data.reason.size() >= 1 &&
+        data.reason.size() <= 100 &&
+        data.moves is list &&
+        data.moves.size() <= 500 &&
+        (data.moves.size() == 0 || data.moves[0] is map) &&
+        data.analysis is map &&
+        data.analysis.keys().hasAll([
+          'gameId',
+          'playedAt',
+          'mode',
+          'playerColor',
+          'opponentName',
+          'result',
+          'reason',
+          'endedInMateAgainstPlayer',
+          'moves'
+        ]) &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        !('ownerEditedAt' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['gameStyle', 'previousGameStyle', 'updatedAt']) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['elo', 'wins', 'draws', 'losses', 'gamesPlayed', 'lastDelta', 'updatedAt']) &&
+            incoming().elo >= existing().elo - 200 &&
+            incoming().elo <= existing().elo + 200 &&
+            incoming().gamesPlayed >= existing().gamesPlayed &&
+            incoming().gamesPlayed <= existing().gamesPlayed + 10
+          ) ||
+          (
+            isAppOwner() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['elo', 'wins', 'draws', 'losses', 'gamesPlayed', 'lastDelta', 'ownerEditedAt', 'updatedAt']) &&
+            incoming().ownerEditedAt == request.time
+          )
+        );
+
+      allow delete: if false;
+
+      match /savedGames/{gameId} {
+        allow get: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(gameId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+
+        allow create: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(gameId) &&
+          isOwner(userId) &&
+          isValidSavedGame(incoming(), userId, gameId) &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(userId) &&
+          isValidId(gameId) &&
+          isOwner(userId) &&
+          exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming(), userId) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLeaderboardEntry(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['elo', 'wins', 'draws', 'losses', 'gamesPlayed', 'lastDelta', 'updatedAt']) &&
+            incoming().elo >= existing().elo - 200 &&
+            incoming().elo <= existing().elo + 200 &&
+            incoming().gamesPlayed >= existing().gamesPlayed &&
+            incoming().gamesPlayed <= existing().gamesPlayed + 10
+          ) ||
+          (
+            isAppOwner() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['elo', 'wins', 'draws', 'losses', 'gamesPlayed', 'lastDelta', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+  }
+}

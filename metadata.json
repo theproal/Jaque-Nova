@@ -1,0 +1,6 @@
+{
+  "name": "Gran Maestro — Ajedrez",
+  "description": "Ajedrez multijugador en tiempo real y contra la máquina con sistema de clasificación ELO y recordatorio visual de errores para evitar el jaque mate.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
